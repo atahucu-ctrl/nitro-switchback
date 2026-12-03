@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nitro Switchback — a tiny top-down racer</title>
+<title>Switchback Grand Prix — a tiny top-down racer</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -28,6 +28,10 @@
       <div class="hud-label">BEST LAP</div>
       <div class="hud-value" id="hud-best">--:--.--</div>
     </div>
+    <div class="hud-box">
+      <div class="hud-label">COINS</div>
+      <div class="hud-value coins">◉ <span id="hud-coins">0</span></div>
+    </div>
     <div class="hud-box speed">
       <div class="hud-label">SPEED</div>
       <div class="hud-value"><span id="hud-speed">0</span><span class="unit"> km/h</span></div>
@@ -38,37 +42,52 @@
     </div>
   </div>
 
+  <div id="standings"></div>
+
   <div id="toast" class="hidden"></div>
 
   <div id="menu" class="overlay">
-    <div class="panel">
-      <h1>NITRO<br>SWITCHBACK</h1>
-      <p class="tagline">A 3-lap top-down street-circuit race. You are car <b class="orange">#7</b> — beat VEX, NOVA and BLITZ to the flag.</p>
+    <div class="panel wide">
+      <h1>SWITCHBACK<br>GRAND PRIX</h1>
+      <p class="tagline">3 tracks. 3 difficulties. 4 cars. You are <b class="orange">#7</b> — beat VEX, NOVA and BLITZ to the flag.</p>
+      <h2 class="menu-h">PICK A TRACK</h2>
+      <div id="track-list"></div>
+      <h2 class="menu-h">DIFFICULTY</h2>
+      <div id="diff-row"></div>
       <div class="rules">
         <h2>HOW TO PLAY</h2>
         <ul>
           <li><b>↑ / W</b> accelerate &nbsp;·&nbsp; <b>↓ / S</b> brake / reverse &nbsp;·&nbsp; <b>← → / A D</b> steer</li>
           <li><b>SPACE</b> burn one nitro charge for a 1.6&nbsp;s boost.</li>
-          <li><b>The twist — Nitro Gates:</b> glowing gates sit on the racing line. Drive through one to charge a nitro. Gates re-arm every lap, so the fastest line is the one that threads the gates — cut a corner and you arrive with an empty tank.</li>
-          <li>Grass slows you hard. Skid marks mean you are pushing. 3 laps, 4 cars, fastest total time with the best lap wins the crowd.</li>
-          <li><b>R</b> restart &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> mute &nbsp;·&nbsp; <b>Enter</b> start</li>
+          <li><b>Nitro Gates:</b> glowing gates on the racing line charge a nitro. <b>Boost pads</b> give a free boost. <b>Coins:</b> collect 10 for a free nitro. <b>Oil slicks</b> make you slide — avoid them, or shove a rival into one.</li>
+          <li><b>Bumping is on:</b> cars collide now — trade paint, but every hit costs speed. Grass slows you hard. 3 laps, fastest total time wins. Best times are saved per track + difficulty.</li>
         </ul>
       </div>
       <button id="btn-start">▶ &nbsp;START RACE</button>
-      <p class="foot">Original game — code, track, art and sounds made for this bounty. No network, no assets, just canvas + WebAudio.</p>
+      <p class="foot"><b>R</b> restart &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> mute &nbsp;·&nbsp; <b>Enter</b> start — Original game, no network, no assets, just canvas + WebAudio.</p>
     </div>
   </div>
 
   <div id="finish" class="overlay hidden">
-    <div class="panel">
+    <div class="panel wide">
       <h1 id="res-title">🏆 YOU WIN!</h1>
-      <p class="tagline">Race over — 3 laps of Switchback Circuit.</p>
+      <p class="tagline" id="res-track">Switchback Circuit · Pro</p>
       <table class="results">
         <tr><td>Position</td><td id="res-pos">1st of 4</td></tr>
         <tr><td>Total time</td><td id="res-time">0:00.00</td></tr>
         <tr><td>Best lap</td><td id="res-best">--:--.--</td></tr>
         <tr><td>Top speed</td><td id="res-top">0 km/h</td></tr>
+        <tr><td>Coins</td><td id="res-coins">0 / 10</td></tr>
       </table>
+      <table class="results laps">
+        <tbody id="res-laps"></tbody>
+      </table>
+      <h2 class="menu-h">FINAL STANDINGS</h2>
+      <table class="results standings-table">
+        <thead><tr><th>Pos</th><th>Driver</th><th>Total</th><th>Best lap</th></tr></thead>
+        <tbody id="res-standings"></tbody>
+      </table>
+      <p class="best-saved" id="res-best-saved"></p>
       <button id="btn-again">↻ &nbsp;RACE AGAIN</button>
       <button id="btn-menu" class="ghost">Back to menu</button>
     </div>

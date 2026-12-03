@@ -1,7 +1,8 @@
 /**
- * track.js — the circuit. A closed Catmull-Rom spline through hand-placed
- * control points, sampled into a dense polyline. All lookups (nearest
- * sample, edges, curvature) run on the sampled polyline.
+ * track.js — the circuits. Three closed Catmull-Rom splines through
+ * hand-placed control points, sampled into dense polylines. All lookups
+ * (nearest sample, edges, curvature) run on the sampled polyline.
+ * The world is ~2400x1600 per track; the camera follows the player.
  */
 
 function catmullRom(p0, p1, p2, p3, t) {
@@ -23,9 +24,8 @@ function catmullRom(p0, p1, p2, p3, t) {
   };
 }
 
-// Hand-drawn circuit: long bottom straight (start/finish), fast right
-// sweeper, twisty top with a dip, tight left hairpin.
-export const CONTROL_POINTS = [
+// v1 Switchback points, scaled x1.9 into the bigger world.
+const S1 = [
   { x: 320, y: 680 },
   { x: 640, y: 712 },
   { x: 960, y: 680 },
@@ -38,9 +38,66 @@ export const CONTROL_POINTS = [
   { x: 220, y: 230 },
   { x: 150, y: 420 },
   { x: 210, y: 590 },
+].map((p) => ({ x: Math.round(p.x * 1.9), y: Math.round(p.y * 1.9) }));
+
+export const TRACKS = [
+  {
+    id: "switchback",
+    name: "Switchback Circuit",
+    desc: "Fast sweeper, twisty top, hairpin.",
+    length: "4.2 km",
+    difficulty: "Medium",
+    points: S1,
+    startHint: { x: 1216, y: 1353 }, // bottom straight, start/finish
+  },
+  {
+    id: "harbor",
+    name: "Harbor Loop",
+    desc: "Long straights, wide fast corners.",
+    length: "5.1 km",
+    difficulty: "Easy",
+    points: [
+      { x: 400, y: 1300 },
+      { x: 1100, y: 1420 },
+      { x: 1800, y: 1350 },
+      { x: 2150, y: 1100 },
+      { x: 2200, y: 700 },
+      { x: 1950, y: 350 },
+      { x: 1400, y: 250 },
+      { x: 800, y: 300 },
+      { x: 450, y: 550 },
+      { x: 350, y: 950 },
+    ],
+    startHint: { x: 1100, y: 1420 },
+  },
+  {
+    id: "alpine",
+    name: "Alpine Twist",
+    desc: "Double hairpin, technical, no mercy.",
+    length: "4.6 km",
+    difficulty: "Hard",
+    points: [
+      { x: 600, y: 1250 },
+      { x: 1200, y: 1400 },
+      { x: 1900, y: 1250 },
+      { x: 2200, y: 950 },
+      { x: 2050, y: 650 },
+      { x: 1700, y: 550 },
+      { x: 1500, y: 850 },
+      { x: 1200, y: 950 },
+      { x: 1000, y: 600 },
+      { x: 700, y: 450 },
+      { x: 400, y: 700 },
+      { x: 350, y: 1000 },
+    ],
+    startHint: { x: 1200, y: 1400 },
+  },
 ];
 
-export function buildTrack(points, samplesPerSeg = 48) {
+// Backwards-compat: the old single-track export.
+export const CONTROL_POINTS = TRACKS[0].points;
+
+export function buildTrack(points, startHint, samplesPerSeg = 48) {
   const n = points.length;
   const pts = [];
   for (let i = 0; i < n; i++) {
@@ -72,12 +129,13 @@ export function buildTrack(points, samplesPerSeg = 48) {
     curve[i] = d;
   }
   const totalLen = cum[N];
-  // Rotate samples so index 0 sits on the start line (bottom straight,
-  // nearest to x=640, y=712) and cars run in increasing index order.
+  // Rotate samples so index 0 sits on the start line (nearest to the
+  // hint) and cars run in increasing index order.
+  const hint = startHint ?? { x: 640, y: 712 };
   let startIdx = 0;
   let best = Infinity;
   for (let i = 0; i < N; i++) {
-    const d = Math.hypot(pts[i].x - 640, pts[i].y - 712);
+    const d = Math.hypot(pts[i].x - hint.x, pts[i].y - hint.y);
     if (d < best) {
       best = d;
       startIdx = i;
@@ -103,6 +161,27 @@ export function buildTrack(points, samplesPerSeg = 48) {
     left.push({ x: ptsR[i].x + nx * 56, y: ptsR[i].y + ny * 56 });
     right.push({ x: ptsR[i].x - nx * 56, y: ptsR[i].y - ny * 56 });
   }
+  // World bounds from the control points, with a margin.
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of points) {
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const bounds = {
+    x0: Math.max(0, minX - 160),
+    y0: Math.max(0, minY - 160),
+    x1: maxX + 160,
+    y1: maxY + 160,
+  };
+  bounds.w = bounds.x1 - bounds.x0;
+  bounds.h = bounds.y1 - bounds.y0;
+  bounds.cx = (bounds.x0 + bounds.x1) / 2;
+  bounds.cy = (bounds.y0 + bounds.y1) / 2;
   return {
     pts: ptsR,
     heading: headR,
@@ -112,6 +191,8 @@ export function buildTrack(points, samplesPerSeg = 48) {
     N,
     left,
     right,
+    bounds,
+    pxPerSample: cumR[N] / N,
   };
 }
 

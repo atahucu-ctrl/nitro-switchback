@@ -83,16 +83,18 @@ body {
   background: rgba(16, 20, 30, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
-  padding: 30px 36px;
+  padding: 18px 30px;
   width: 620px;
   text-align: center;
   box-shadow: 0 16px 60px rgba(0, 0, 0, 0.55);
 }
 
+.panel.wide { width: 780px; max-height: 92vh; overflow-y: auto; }
+
 .panel.small { width: 380px; }
 
 h1 {
-  font-size: 52px;
+  font-size: 40px;
   line-height: 0.95;
   font-weight: 900;
   letter-spacing: 0.01em;
@@ -100,20 +102,20 @@ h1 {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
-.tagline { color: #c3cedb; font-size: 16px; margin-bottom: 16px; }
+.tagline { color: #c3cedb; font-size: 16px; margin-bottom: 10px; }
 .orange { color: #ff7a1a; }
 
-.rules { text-align: left; margin: 0 auto 20px; }
-.rules h2 { font-size: 13px; letter-spacing: 0.14em; color: #9fb0c3; margin-bottom: 8px; }
+.rules { text-align: left; margin: 0 auto 14px; }
+.rules h2 { font-size: 13px; letter-spacing: 0.14em; color: #9fb0c3; margin-bottom: 6px; }
 .rules ul { list-style: none; }
 .rules li {
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.45;
   color: #dbe3ec;
-  padding: 5px 0 5px 20px;
+  padding: 3px 0 3px 20px;
   position: relative;
 }
 .rules li::before { content: "▸"; position: absolute; left: 0; color: #22e6ff; }
@@ -127,7 +129,7 @@ button {
   font-size: 20px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  padding: 14px 34px;
+  padding: 12px 30px;
   cursor: pointer;
   box-shadow: 0 6px 20px rgba(249, 109, 0, 0.45);
 }
@@ -143,7 +145,73 @@ button.ghost {
 
 .foot { margin-top: 16px; font-size: 12px; color: #7c8a9b; }
 
-.results { margin: 0 auto 22px; border-collapse: collapse; font-size: 18px; }
-.results td { padding: 6px 18px; text-align: left; }
+.results { margin: 0 auto 14px; border-collapse: collapse; font-size: 16px; }
+.results td { padding: 4px 18px; text-align: left; }
 .results td:first-child { color: #9fb0c3; }
 .results td:last-child { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.results.laps { margin-bottom: 8px; font-size: 14px; }
+.results.laps td { padding: 1px 18px; }
+.results th { color: #9fb0c3; font-size: 12px; letter-spacing: 0.12em; padding: 3px 18px; text-align: left; }
+.results.standings-table td { font-size: 15px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+
+.menu-h { font-size: 13px; letter-spacing: 0.14em; color: #9fb0c3; margin: 10px 0 6px; }
+#track-list { display: flex; gap: 10px; }
+.track-card {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 12px 12px;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.track-card:hover { filter: none; border-color: rgba(255, 255, 255, 0.35); }
+.track-card.selected { border-color: #22e6ff; background: rgba(34, 230, 255, 0.1); }
+.tc-name { font-size: 16px; font-weight: 800; color: #fff; }
+.tc-meta { font-size: 12px; color: #9fb0c3; font-weight: 700; }
+.tc-desc { font-size: 12px; color: #c3cedb; line-height: 1.35; }
+.tc-best { font-size: 12px; color: #ffd23d; font-weight: 700; }
+#diff-row { display: flex; gap: 10px; justify-content: center; }
+.diff-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  font-size: 15px;
+  padding: 8px 26px;
+}
+.diff-btn:hover { filter: none; border-color: rgba(255, 255, 255, 0.35); }
+.diff-btn.selected { border-color: #ff7a1a; background: rgba(255, 122, 26, 0.16); }
+
+#standings {
+  position: absolute;
+  top: 78px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 3;
+}
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(12, 16, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 148px;
+}
+.st-row.me { border-color: #ff7a1a; }
+.st-pos { color: #9fb0c3; width: 14px; }
+.st-name { flex: 1; }
+.st-gap { color: #9fb0c3; font-variant-numeric: tabular-nums; }
+.coins { color: #ffd23d; }
+.best-saved { color: #ffd23d; font-weight: 700; font-size: 15px; margin-bottom: 12px; }

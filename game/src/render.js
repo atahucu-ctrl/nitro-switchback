@@ -1,7 +1,10 @@
 /**
  * render.js — draws the whole scene on one canvas: grass, track ribbon
- * with curbs and a checkered start line, glowing nitro gates, cars with
- * skid marks and nitro flames, floating pickup text, countdown.
+ * with curbs and a checkered start line, glowing nitro gates, oil
+ * slicks, boost pads, coins, cars with skid marks and nitro flames,
+ * particles, floating pickup text, countdown. v2: a follow camera
+ * (the world is bigger than the viewport), a minimap, speed lines
+ * while boosting, and screen shake on bumps.
  */
 import { CONFIG } from "./config.js";
 
@@ -19,10 +22,11 @@ function mulberry32(seed) {
 export function makeTrees(track) {
   const rnd = mulberry32(20261203);
   const trees = [];
+  const b = track.bounds;
   let guard = 0;
-  while (trees.length < 26 && guard++ < 400) {
-    const x = 40 + rnd() * (CONFIG.W - 80);
-    const y = 40 + rnd() * (CONFIG.H - 80);
+  while (trees.length < 30 && guard++ < 600) {
+    const x = b.x0 + 40 + rnd() * (b.w - 80);
+    const y = b.y0 + 40 + rnd() * (b.h - 80);
     let clear = true;
     for (let i = 0; i < track.N; i += 6) {
       const dx = track.pts[i].x - x;
@@ -59,15 +63,21 @@ function strokePoly(ctx, pts, width, color, dash = null) {
 export function draw(ctx, game) {
   const { track } = game;
   const t = game.time;
+  const b = track.bounds;
+  const shX = game.shake ? (Math.random() - 0.5) * game.shake : 0;
+  const shY = game.shake ? (Math.random() - 0.5) * game.shake : 0;
+
+  ctx.save();
+  ctx.translate(-game.cam.x + shX, -game.cam.y + shY);
 
   // --- grass ---
-  const g = ctx.createLinearGradient(0, 0, 0, CONFIG.H);
+  const g = ctx.createLinearGradient(0, b.y0, 0, b.y1);
   g.addColorStop(0, "#4c9a4c");
   g.addColorStop(1, "#3d8340");
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, CONFIG.W, CONFIG.H);
+  ctx.fillRect(b.x0, b.y0, b.w, b.h);
   ctx.fillStyle = "rgba(255,255,255,0.05)";
-  for (let x = 0; x < CONFIG.W; x += 160) ctx.fillRect(x, 0, 80, CONFIG.H);
+  for (let x = b.x0; x < b.x1; x += 160) ctx.fillRect(x, b.y0, 80, b.h);
 
   // --- trees ---
   for (const tr of game.trees) {
@@ -85,22 +95,26 @@ export function draw(ctx, game) {
     ctx.fill();
   }
 
-  // --- grandstand on the top straight ---
-  ctx.fillStyle = "#5a6068";
-  ctx.fillRect(500, 18, 300, 46);
-  ctx.fillStyle = "#79808a";
-  ctx.fillRect(500, 18, 300, 10);
-  const seatColors = ["#e74c3c", "#f1c40f", "#3498db", "#ecf0f1"];
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 24; c++) {
-      ctx.fillStyle = seatColors[(r * 24 + c) % 4];
-      ctx.fillRect(508 + c * 12, 32 + r * 10, 8, 7);
+  // --- grandstand on the bottom-left edge (keeps clear of the HUD) ---
+  {
+    const gx = b.x0 + 40;
+    const gy = b.y1 - 64;
+    ctx.fillStyle = "#5a6068";
+    ctx.fillRect(gx, gy, 300, 46);
+    ctx.fillStyle = "#79808a";
+    ctx.fillRect(gx, gy, 300, 10);
+    const seatColors = ["#e74c3c", "#f1c40f", "#3498db", "#ecf0f1"];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 24; c++) {
+        ctx.fillStyle = seatColors[(r * 24 + c) % 4];
+        ctx.fillRect(gx + 8 + c * 12, gy + 14 + r * 10, 8, 7);
+      }
     }
+    ctx.fillStyle = "#20242a";
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("SWITCHBACK GRANDSTAND", b.cx, gy + 58);
   }
-  ctx.fillStyle = "#20242a";
-  ctx.font = "bold 13px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("SWITCHBACK GRANDSTAND", 650, 76);
 
   // --- skid marks ---
   for (const s of game.skids) {
@@ -152,6 +166,68 @@ export function draw(ctx, game) {
     }
   }
 
+  // --- oil slicks ---
+  if (game.oil) {
+    for (const o of game.oil) {
+      const pulse = 0.75 + 0.25 * Math.sin(t * 3 + o.x * 0.01);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = "#1a1030";
+      ctx.beginPath();
+      ctx.ellipse(o.x, o.y, 24, 16, o.x * 0.001, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#7b5cff";
+      ctx.globalAlpha = pulse * 0.5;
+      ctx.beginPath();
+      ctx.ellipse(o.x - 5, o.y - 3, 12, 7, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // --- boost pads ---
+  if (game.pads) {
+    for (const pad of game.pads) {
+      const pulse = 0.6 + 0.4 * Math.sin(t * 5 + pad.y * 0.01);
+      ctx.save();
+      ctx.globalAlpha = 0.5 + 0.5 * pulse;
+      ctx.fillStyle = "#39ff6a";
+      ctx.shadowColor = "#39ff6a";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(pad.x, pad.y, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#0a2a12";
+      ctx.font = "bold 15px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("▲", pad.x, pad.y + 5);
+      ctx.restore();
+    }
+  }
+
+  // --- coins ---
+  if (game.coins) {
+    for (const c of game.coins) {
+      if (c.taken) continue;
+      const bob = Math.sin(t * 4 + c.x * 0.02) * 2;
+      ctx.save();
+      ctx.translate(c.x, c.y + bob);
+      ctx.fillStyle = "#ffd23d";
+      ctx.shadowColor = "#ffd23d";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#8a6d00";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("C", 0, 4);
+      ctx.restore();
+    }
+  }
+
   // --- nitro gates ---
   for (const gate of game.gates) {
     const p = track.pts[gate.sampleIdx];
@@ -188,8 +264,8 @@ export function draw(ctx, game) {
     ctx.restore();
     if (!taken) {
       // Label on the infield side of the gate so it never clips the edge.
-      const toCenterX = 640 - p.x;
-      const toCenterY = 420 - p.y;
+      const toCenterX = b.cx - p.x;
+      const toCenterY = b.cy - p.y;
       const side = nx * toCenterX + ny * toCenterY >= 0 ? 1 : -1;
       ctx.save();
       ctx.translate(p.x + nx * 74 * side, p.y + ny * 74 * side);
@@ -205,6 +281,16 @@ export function draw(ctx, game) {
     }
   }
 
+  // --- particles (dust, sparks) ---
+  for (const pt of game.particles) {
+    ctx.globalAlpha = Math.max(0, pt.ttl / pt.max);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
   // --- cars (rivals first, player on top) ---
   const order = [...game.cars].sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0));
   for (const car of order) drawCar(ctx, car, t);
@@ -219,6 +305,32 @@ export function draw(ctx, game) {
   }
   ctx.globalAlpha = 1;
 
+  ctx.restore(); // end of world space
+
+  // ============ screen space ============
+  // --- speed lines while boosting ---
+  const pl = game.player;
+  if (pl.boosting && game.state === "racing") {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      const y = Math.random() * CONFIG.H;
+      const len = 60 + Math.random() * 120;
+      const fromLeft = Math.random() < 0.5;
+      const x0 = fromLeft ? -20 : CONFIG.W + 20;
+      const x1 = fromLeft ? x0 + len : x0 - len;
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // --- minimap (bottom-right) ---
+  drawMinimap(ctx, game);
+
   // --- countdown ---
   if (game.state === "countdown") {
     ctx.fillStyle = "rgba(10,14,20,0.45)";
@@ -231,6 +343,54 @@ export function draw(ctx, game) {
     ctx.fillText(game.countdownBeat, CONFIG.W / 2, CONFIG.H / 2 + 55);
     ctx.shadowBlur = 0;
   }
+}
+
+function drawMinimap(ctx, game) {
+  const { track } = game;
+  const b = track.bounds;
+  const mw = 200;
+  const mh = 132;
+  const mx = CONFIG.W - mw - 14;
+  const my = CONFIG.H - mh - 14;
+  const s = Math.min(mw / b.w, mh / b.h);
+  const ox = mx + (mw - b.w * s) / 2;
+  const oy = my + (mh - b.h * s) / 2;
+  ctx.save();
+  ctx.fillStyle = "rgba(10,14,20,0.72)";
+  ctx.strokeStyle = "rgba(255,255,255,0.25)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(mx - 6, my - 6, mw + 12, mh + 12, 8);
+  ctx.fill();
+  ctx.stroke();
+  // track outline
+  ctx.strokeStyle = "#8a93a3";
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (let i = 0; i < track.N; i += 4) {
+    const x = ox + (track.pts[i].x - b.x0) * s;
+    const y = oy + (track.pts[i].y - b.y0) * s;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  // cars
+  for (const car of game.cars) {
+    const x = ox + (car.x - b.x0) * s;
+    const y = oy + (car.y - b.y0) * s;
+    ctx.fillStyle = car.color;
+    ctx.beginPath();
+    ctx.arc(x, y, car.isPlayer ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (car.isPlayer) {
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function drawCar(ctx, car, t) {
@@ -310,5 +470,13 @@ function drawCar(ctx, car, t) {
   ctx.fillStyle = "#fff7ae";
   ctx.fillRect(16, -7, 2, 3);
   ctx.fillRect(16, 4, 2, 3);
+  // bump flash ring right after a collision
+  if (car.bump > 0.3) {
+    ctx.strokeStyle = `rgba(255,255,255,${(car.bump - 0.3) * 3})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 }

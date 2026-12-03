@@ -111,4 +111,35 @@ export class Sfx {
       setTimeout(() => this.blip(f, 0.22, "triangle", 0.18), i * 130),
     );
   }
+
+  /** Dull thud for car-to-car contact. */
+  thud() {
+    if (!this.ctx || this.muted) return;
+    try {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(140, this.ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(55, this.ctx.currentTime + 0.12);
+      g.gain.setValueAtTime(0.3, this.ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
+      o.connect(g);
+      g.connect(this.ctx.destination);
+      o.start();
+      o.stop(this.ctx.currentTime + 0.15);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Bright two-note pickup for a coin. */
+  coin() {
+    this.blip(988, 0.08, "sine", 0.14);
+    setTimeout(() => this.blip(1319, 0.12, "sine", 0.14), 60);
+  }
+
+  /** Slippery slide sting for oil. */
+  slip() {
+    this.blip(220, 0.25, "sawtooth", 0.08);
+  }
 }
