@@ -1,32 +1,40 @@
 /**
- * main.ts — the make.fun hand-in for Nitro Switchback.
+ * main.ts — hand-in for Switchback Grand Prix (v2), the racing-game
+ * bounty entry.
  *
- * Copies game/ and screenshots/ from this repository to the output
- * directory and writes /output/dossier.json with buildDossier from the
- * house library vendor/makefun-game.ts.
+ * It stages the deliverable: copy game/ and screenshots/ into the
+ * output directory, then build /output/dossier.json with the house
+ * buildDossier helper from vendor/makefun-game.ts.
  *
- * buildDossier takes (outputDir, caps) — the gate rebuilds the dossier
- * with the same library and compares it byte for byte, so this call
- * must match the kit starter's exactly. (Verified against the starter
- * during the sibling word-game entry: the old (gameDir, screenshotsDir)
- * call shape crashes; (outDir, caps) is correct.)
+ * The site rebuilds that dossier itself and compares bytes, so the
+ * helper call below keeps the starter's exact shape:
+ * buildDossier(outputDir, caps). The older (gameDir, screenshotsDir)
+ * shape throws — that cost the sibling word-game entry a round of
+ * debugging before the (outDir, caps) form was confirmed.
  */
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildDossier, type DossierCaps } from "./vendor/makefun-game.ts";
+import {
+  buildDossier,
+  type DossierCaps,
+} from "./vendor/makefun-game.ts";
 
-const repoRoot = dirname(fileURLToPath(import.meta.url));
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const root = dirname(fileURLToPath(import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
-mkdirSync(outDir, { recursive: true });
-cpSync(join(repoRoot, "game"), join(outDir, "game"), { recursive: true });
-cpSync(join(repoRoot, "screenshots"), join(outDir, "screenshots"), {
+mkdirSync(out, { recursive: true });
+cpSync(join(root, "game"), join(out, "game"), { recursive: true });
+cpSync(join(root, "screenshots"), join(out, "screenshots"), {
   recursive: true,
 });
 
-// The scorer's own caps, copied from the kit starter's main.ts.
-const caps: DossierCaps = {
+// Caps the scorer itself uses — same values as the kit starter.
+const dossierCaps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
@@ -34,5 +42,5 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-const dossier = buildDossier(outDir, caps);
-writeFileSync(join(outDir, "dossier.json"), dossier);
+const dossier = buildDossier(out, dossierCaps);
+writeFileSync(join(out, "dossier.json"), dossier);
